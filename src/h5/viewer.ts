@@ -1,0 +1,297 @@
+/**
+ * HDF5 Table Viewer - custom editor for `*.h5` files.
+ *
+ * Registers a read-only custom editor (`mesaInlist.h5viewer`) that shows a
+ * webview with an explorable object tree (groups/datasets/attributes) and a
+ * paged, sortable, searchable table of the selected dataset's values.
+ */
+
+import * as vscode from 'vscode';
+import { H5Reader, H5NodeInfo, H5AttrInfo, H5DatasetPage } from './reader';
+
+export const H5_VIEW_TYPE = 'mesaInlist.h5viewer';
+
+/** Datasets with at most this many cells are sent to the webview whole. */
+const FULL_LOAD_CELLS = 2_000_000;
+/** Default rows per page in paged mode. */
+const DEFAULT_PAGE = 500;
+
+class H5ViewerController {
+  private disposables: vscode.Disposable[] = [];
+  private reader: H5Reader | null = null;
+  private readyResolve: (() => void) | null = null;
+  private readyPromise: Promise<void>;
+
+  constructor(
+    private readonly context: vscode.ExtensionContext,
+    private readonly panel: vscode.WebviewPanel,
+    private readonly document: vscode.CustomDocument
+  ) {
+    this.readyPromise = new Promise((resolve) => {
+      this.readyResolve = resolve;
+    });
+    this.panel.webview.html = this.html();
+    this.panel.webview.onDidReceiveMessage(
+      (msg) => void this.onMessage(msg),
+      null,
+      this.disposables
+    );
+    this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
+    void this.init();
+  }
+
+  private async init(): Promise<void> {
+    try {
+      this.reader = await H5Reader.open(this.document.uri.fsPath);
+      await this.readyPromise;
+      this.post({
+        type: 'structure',
+        structure: this.reader.getStructure(),
+        attrs: this.reader.getAttributes(),
+        fileName: this.document.uri.fsPath.split(/[\\/]/).pop() || '',
+        isMesaLog: this.reader.isMesaLog('/data'),
+      });
+    } catch (err) {
+      await this.readyPromise;
+      this.post({
+        type: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  private post(message: unknown, transfer?: ArrayBuffer[]): void {
+    try {
+      if (transfer && transfer.length) {
+        (this.panel.webview.postMessage as any)(message, transfer);
+      } else {
+        this.panel.webview.postMessage(message);
+      }
+    } catch {
+      /* panel disposed */
+    }
+  }
+
+  private async onMessage(msg: any): Promise<void> {
+    if (!this.reader) return;
+    switch (msg?.type) {
+      case 'ready':
+        this.readyResolve?.();
+        break;
+      case 'requestPage': {
+        const { path, offset, limit } = msg;
+        try {
+          const page = this.reader.readPage(path, offset, limit || DEFAULT_PAGE);
+          this.post({ type: 'page', path, offset, page: pageToJson(page) }, [
+            page.values.buffer as ArrayBuffer,
+          ]);
+        } catch (err) {
+          this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
+        }
+        break;
+      }
+      case 'requestFull': {
+        const { path } = msg;
+        try {
+          const cells = this.cellCount(path);
+          if (cells !== null && cells <= FULL_LOAD_CELLS) {
+            const rows = Math.max(1, Math.ceil(cells / Math.max(1, this.colCount(path))));
+            const page = this.reader.readPage(path, 0, rows);
+            this.post({ type: 'full', path, page: pageToJson(page) }, [
+              page.values.buffer as ArrayBuffer,
+            ]);
+          } else {
+            this.post({ type: 'fullTooBig', path, cells });
+          }
+        } catch (err) {
+          this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
+        }
+        break;
+      }
+      case 'requestNodeAttrs': {
+        const { path } = msg;
+        try {
+          this.post({ type: 'nodeAttrs', path, attrs: this.reader.getNodeAttributes(path) });
+        } catch (err) {
+          this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
+        }
+        break;
+      }
+    }
+  }
+
+  private cellCount(nodePath: string): number | null {
+    try {
+      const structure = this.reader!.getStructure();
+      const find = (nodes: H5NodeInfo[]): H5NodeInfo | undefined => {
+        for (const n of nodes) {
+          if (n.path === nodePath) return n;
+          if (n.children) {
+            const hit = find(n.children);
+            if (hit) return hit;
+          }
+        }
+        return undefined;
+      };
+      const node = find(structure);
+      if (!node || !node.shape || node.shape.length === 0) return null;
+      return node.shape.reduce((a, b) => a * b, 1);
+    } catch {
+      return null;
+    }
+  }
+
+  private colCount(nodePath: string): number {
+    try {
+      const structure = this.reader!.getStructure();
+      const find = (nodes: H5NodeInfo[]): H5NodeInfo | undefined => {
+        for (const n of nodes) {
+          if (n.path === nodePath) return n;
+          if (n.children) {
+            const hit = find(n.children);
+            if (hit) return hit;
+          }
+        }
+        return undefined;
+      };
+      const node = find(structure);
+      if (!node || !node.shape || node.shape.length === 0) return 1;
+      if (node.shape.length === 1) return 1;
+      return node.shape.slice(1).reduce((a, b) => a * b, 1);
+    } catch {
+      return 1;
+    }
+  }
+
+  private html(): string {
+    const media = (f: string) =>
+      this.panel.webview.asWebviewUri(
+        vscode.Uri.joinPath(this.context.extensionUri, 'media', 'h5viewer', f)
+      );
+    const csp = this.panel.webview.cspSource;
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src ${csp} data:; style-src ${csp}; script-src ${csp}; font-src ${csp};">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HDF5 Viewer</title>
+<link rel="stylesheet" href="${media('style.css')}">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div id="title-area">
+        <span id="filename"></span>
+        <span id="badge" class="badge hidden"></span>
+      </div>
+      <div id="toolbar" class="hidden">
+        <button id="btn-first" class="icon-btn" title="First page">⏮</button>
+        <button id="btn-prev" class="icon-btn" title="Previous page">◀</button>
+        <span id="page-label">page 1/1</span>
+        <button id="btn-next" class="icon-btn" title="Next page">▶</button>
+        <button id="btn-last" class="icon-btn" title="Last page">⏭</button>
+        <span id="row-range"></span>
+        <span class="sep"></span>
+        <label>Rows/page
+          <select id="page-size">
+            <option value="100">100</option>
+            <option value="500" selected>500</option>
+            <option value="2000">2000</option>
+          </select>
+        </label>
+        <input id="search" type="search" placeholder="Search in table…" title="Filters the current view">
+        <button id="btn-reset" class="icon-btn hidden" title="Reset sort/filter">✕</button>
+      </div>
+    </header>
+    <div id="body">
+      <nav id="sidebar">
+        <section>
+          <h2 class="section-title">Structure</h2>
+          <div id="tree" class="tree"></div>
+        </section>
+        <section>
+          <h2 class="section-title">Attributes</h2>
+          <div id="attrs" class="attrs"></div>
+        </section>
+      </nav>
+      <main id="main">
+        <div id="empty-state">Select a dataset in the tree to view its values.</div>
+        <div id="table-wrap" class="hidden">
+          <table id="data-table">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+    <footer id="statusbar">
+      <span id="status-left"></span>
+      <span id="status-right"></span>
+    </footer>
+  </div>
+  <script src="${media('app.js')}"></script>
+</body>
+</html>`;
+  }
+
+  private dispose(): void {
+    this.reader?.close();
+    this.reader = null;
+    for (const d of this.disposables) d.dispose();
+    this.disposables = [];
+  }
+}
+
+function pageToJson(page: H5DatasetPage): {
+  cols: number;
+  rows: number;
+  names: string[];
+  isInt: boolean[];
+  totalRows: number;
+  strings?: string[];
+  values: Float64Array;
+} {
+  return {
+    cols: page.cols,
+    rows: page.rows,
+    names: page.names,
+    isInt: page.isInt,
+    totalRows: page.totalRows,
+    strings: page.strings,
+    values: page.values,
+  };
+}
+
+class H5CustomDocument implements vscode.CustomDocument {
+  constructor(readonly uri: vscode.Uri) {}
+  dispose(): void {}
+}
+
+export class H5CustomEditorProvider implements vscode.CustomReadonlyEditorProvider {
+  static register(context: vscode.ExtensionContext): vscode.Disposable {
+    const provider = new H5CustomEditorProvider(context);
+    return vscode.window.registerCustomEditorProvider(
+      H5_VIEW_TYPE,
+      provider,
+      {
+        webviewOptions: { retainContextWhenHidden: true },
+        supportsMultipleEditorsPerDocument: false,
+      }
+    );
+  }
+
+  constructor(private readonly context: vscode.ExtensionContext) {}
+
+  async openCustomDocument(uri: vscode.Uri): Promise<vscode.CustomDocument> {
+    return new H5CustomDocument(uri);
+  }
+
+  async resolveCustomEditor(
+    document: vscode.CustomDocument,
+    webviewPanel: vscode.WebviewPanel
+  ): Promise<void> {
+    new H5ViewerController(this.context, webviewPanel, document);
+  }
+}

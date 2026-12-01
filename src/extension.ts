@@ -8,6 +8,7 @@ import {
   MesaColumnsHoverProvider,
 } from './columns';
 import { reloadFromConfiguredDir } from './reload';
+import { H5CustomEditorProvider, H5_VIEW_TYPE } from './h5/viewer';
 
 const INLIST_LANG = 'mesa-inlist';
 const COLUMNS_LANG = 'mesa-columns';
@@ -51,6 +52,9 @@ export function activate(context: vscode.ExtensionContext): void {
     )
   );
 
+  // HDF5 table viewer custom editor.
+  context.subscriptions.push(H5CustomEditorProvider.register(context));
+
   // 4. Commands.
   context.subscriptions.push(
     vscode.commands.registerCommand('mesaInlist.reloadDefaults', async () => {
@@ -63,6 +67,14 @@ export function activate(context: vscode.ExtensionContext): void {
         await vscode.languages.setTextDocumentLanguage(editor.document, INLIST_LANG);
         refreshDocument(editor.document);
       }
+    }),
+    vscode.commands.registerCommand('mesaInlist.openH5Viewer', async (uri?: vscode.Uri) => {
+      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
+      if (!target) {
+        vscode.window.showInformationMessage('Open an .h5 file first.');
+        return;
+      }
+      await vscode.commands.executeCommand('vscode.openWith', target, H5_VIEW_TYPE);
     })
   );
 

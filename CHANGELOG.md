@@ -2,6 +2,22 @@
 
 All notable changes to this extension are documented here.
 
+## [1.3.0]
+
+### Added
+- **HDF5 Table Viewer**: `.h5` files (MESA `history.h5` / `profile*.h5`
+  LOGS, or any HDF5 file) now open in a read-only custom editor with:
+  - an explorable object tree (expandable/collapsible groups, datasets with
+    shape/type info, and attributes),
+  - a spreadsheet-like table of the selected dataset: named columns for MESA
+    logs (with int/float markers), pagination for huge datasets, column
+    sorting and row filtering (full datasets only), and click-to-inspect cell
+    values,
+  - MESA log detection (badge + column names from `column_names`).
+- Command **MESA Inlist: Open in MESA HDF5 Viewer** (also available from the
+  editor title bar of any `.h5` file).
+- Vendored h5wasm (WASM HDF5 reader) — no native dependencies, works offline.
+
 ## [1.2.4]
 
 ### Changed

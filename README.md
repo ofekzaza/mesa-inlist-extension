@@ -2,8 +2,9 @@
 
 Syntax highlighting, validation, hover documentation and autocomplete for
 [MESA](https://docs.mesastar.org) stellar-evolution **inlist** files
-(`inlist`, `inlist_project`, `project_inlist`, `inlist_pgstar`, …). Built and
-verified against **MESA 26.4.1**.
+(`inlist`, `inlist_project`, `project_inlist`, `inlist_pgstar`, …), plus a
+**table viewer** for MESA HDF5 logs. Built and verified against **MESA
+26.4.1**.
 
 The extension turns MESA inlists from plain text into a checked, color-coded
 configuration language:
@@ -82,12 +83,33 @@ Each assignment in an inlist is checked against its namelist section:
 | `mesaInlist.enableValueTypeChecking` | `true` | Validate value types. |
 | `mesaInlist.enableEnumChecking` | `true` | Warn on undocumented string options. |
 
+## HDF5 Table Viewer (`.h5`)
+
+`history.h5`, `profile*.h5` and any other HDF5 file open in a dedicated
+read-only viewer (double-click the file in the explorer, or use **MESA Inlist:
+Open in MESA HDF5 Viewer**):
+
+- **Explorer sidebar** — the file's group/dataset tree (expandable groups,
+  dataset shape & type) and its attributes (for MESA logs: `version_number`,
+  `model_number`, `star_age`, …).
+- **Table** — selecting a dataset shows its values in a spreadsheet-like table.
+  MESA logs get their real column names from `column_names` and int/float
+  markers from `column_is_int`. Large datasets are paginated (rows/page
+  selectable); datasets up to 2M cells load fully, so you can **sort by any
+  column** (click the header) and **filter rows** (search box). Click any cell
+  to see its raw value in the status bar.
+
+The viewer is self-contained (WASM HDF5 reader bundled in the extension) — it
+does not need MESA, Python or any external tools.
+
 ## Commands
 
 - **MESA Inlist: Reload control database from MESA_DIR** — re-parse a MESA tree
   (set `mesaInlist.mesaDir` first). Lets the extension work with any MESA version.
 - **MESA Inlist: Treat current file as a MESA inlist** — force the language on the
   active file.
+- **MESA Inlist: Open in MESA HDF5 Viewer** — open the active `.h5` file (or the
+  file passed from the explorer/editor title) in the table viewer.
 
 ## Building from source
 
