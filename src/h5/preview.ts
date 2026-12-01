@@ -126,106 +126,111 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
     return false;
   }
 
-  const tmp = await vscode.window.withProgress(
-    { location: vscode.ProgressLocation.Notification, title: 'MESA HDF5: building table preview…' },
-    async (): Promise<string | undefined> => {
-      let reader: H5Reader | null = null;
-      try {
-        reader = await H5Reader.open(target.fsPath);
-        diag('preview table open OK ' + target.fsPath);
+  let tmp: string | undefined;
+  let reader: H5Reader | null = null;
+  try {
+    reader = await H5Reader.open(target.fsPath);
+    diag('preview table open OK ' + target.fsPath);
 
-        const mesa = reader.isMesaLog('/data') ? reader.getMesaColumns() : null;
-        const page0 = reader.readPage('/data', 0, 0);
-        const totalRows = page0.totalRows;
-        const cols = page0.cols;
-        if (cols === 0) {
-          throw new Error('dataset "data" has no columns');
-        }
+    const mesa = reader.isMesaLog('/data') ? reader.getMesaColumns() : null;
+    const page0 = reader.readPage('/data', 0, 0);
+    const totalRows = page0.totalRows;
+    const cols = page0.cols;
+    if (cols === 0) {
+      throw new Error('dataset "data" has no columns');
+    }
 
-        const rows = Math.min(totalRows, MAX_PREVIEW_ROWS);
-        const truncated = totalRows > rows;
-        const headers = mesa ? mesa.names.slice() : Array.from({ length: cols }, (_, i) => `col ${i}`);
+    const rows = Math.min(totalRows, MAX_PREVIEW_ROWS);
+    const truncated = totalRows > rows;
+    const headers = mesa ? mesa.names.slice() : Array.from({ length: cols }, (_, i) => `col ${i}`);
 
-        // Collect formatted cells (rows × cols).
-        const cellGrid: string[][] = [];
-        for (let off = 0; off < rows; off += CHUNK) {
-          const page = reader.readPage('/data', off, Math.min(CHUNK, rows - off));
-          for (let r = 0; r < page.rows; r++) {
-            const row: string[] = [];
-            for (let c = 0; c < cols; c++) {
-              row.push(formatCell(page.values[r * cols + c]));
-            }
-            cellGrid.push(row);
-          }
+    // Collect formatted cells (rows × cols).
+    const cellGrid: string[][] = [];
+    for (let off = 0; off < rows; off += CHUNK) {
+      const page = reader.readPage('/data', off, Math.min(CHUNK, rows - off));
+      for (let r = 0; r < page.rows; r++) {
+        const row: string[] = [];
+        for (let c = 0; c < cols; c++) {
+          row.push(formatCell(page.values[r * cols + c]));
         }
-
-        // Column layout: decimal-point alignment metadata per column.
-        const layouts: ColLayout[] = headers.map((h) => ({
-          intW: 0,
-          fracW: 0,
-          expW: 0,
-          tokenW: 0,
-          w: h.length,
-        }));
-        for (const row of cellGrid) {
-          for (let c = 0; c < row.length; c++) {
-            const p = parseNum(row[c]);
-            if (p) {
-              layouts[c].intW = Math.max(layouts[c].intW, p.a.length);
-              layouts[c].fracW = Math.max(layouts[c].fracW, p.b.length);
-              layouts[c].expW = Math.max(layouts[c].expW, p.e.length);
-            } else {
-              layouts[c].tokenW = Math.max(layouts[c].tokenW, row[c].length);
-            }
-          }
-        }
-        for (const L of layouts) {
-          L.intW = Math.min(L.intW, 60);
-          L.fracW = Math.min(L.fracW, 40);
-          L.expW = Math.min(L.expW, 6);
-          L.tokenW = Math.min(L.tokenW, 60);
-          const numW =
-            L.intW +
-            (L.fracW > 0 ? 1 + L.fracW : 0) +
-            (L.expW > 0 ? 1 + L.expW : 0);
-          L.w = Math.max(numW, L.tokenW, L.w);
-        }
-
-        const lines: string[] = [];
-        if (truncated) {
-          lines.push('# preview of first ' + rows + ' of ' + totalRows + ' rows (full file on disk)');
-        }
-        lines.push(headers.map((h, c) => centerTitle(h, layouts[c].w)).join('  '));
-        for (const row of cellGrid) {
-          lines.push(row.map((s, c) => alignCell(s, layouts[c])).join('  '));
-        }
-
-        const originalBase = path.basename(target.fsPath);
-        const previewDir = path.join(PREVIEW_ROOT, `${Date.now()}-${originalBase}`);
-        fs.mkdirSync(previewDir, { recursive: true });
-        const tmpFile = path.join(previewDir, originalBase);
-        fs.writeFileSync(tmpFile, lines.join('\n') + '\n', 'utf8');
-        // Open read-only (the preview is generated; edits are not wanted).
-        try {
-          fs.chmodSync(tmpFile, 0o444);
-        } catch {
-          /* best-effort */
-        }
-        diag('preview wrote ' + tmpFile + ' (' + lines.length + ' lines)');
-        return tmpFile;
-      } finally {
-        reader?.close();
+        cellGrid.push(row);
       }
     }
-  );
 
-  if (!tmp) {
-    vscode.window.showWarningMessage('Could not create the table preview.');
+    // Column layout: decimal-point alignment metadata per column.
+    const layouts: ColLayout[] = headers.map((h) => ({
+      intW: 0,
+      fracW: 0,
+      expW: 0,
+      tokenW: 0,
+      w: h.length,
+    }));
+    for (const row of cellGrid) {
+      for (let c = 0; c < row.length; c++) {
+        const p = parseNum(row[c]);
+        if (p) {
+          layouts[c].intW = Math.max(layouts[c].intW, p.a.length);
+          layouts[c].fracW = Math.max(layouts[c].fracW, p.b.length);
+          layouts[c].expW = Math.max(layouts[c].expW, p.e.length);
+        } else {
+          layouts[c].tokenW = Math.max(layouts[c].tokenW, row[c].length);
+        }
+      }
+    }
+    for (const L of layouts) {
+      L.intW = Math.min(L.intW, 60);
+      L.fracW = Math.min(L.fracW, 40);
+      L.expW = Math.min(L.expW, 6);
+      L.tokenW = Math.min(L.tokenW, 60);
+      const numW =
+        L.intW +
+        (L.fracW > 0 ? 1 + L.fracW : 0) +
+        (L.expW > 0 ? 1 + L.expW : 0);
+      L.w = Math.max(numW, L.tokenW, L.w);
+    }
+
+    const lines: string[] = [];
+    if (truncated) {
+      lines.push('# preview of first ' + rows + ' of ' + totalRows + ' rows (full file on disk)');
+    }
+    lines.push(headers.map((h, c) => centerTitle(h, layouts[c].w)).join('  '));
+    for (const row of cellGrid) {
+      lines.push(row.map((s, c) => alignCell(s, layouts[c])).join('  '));
+    }
+
+    const originalBase = path.basename(target.fsPath);
+    const previewDir = path.join(PREVIEW_ROOT, `${Date.now()}-${originalBase}`);
+    fs.mkdirSync(previewDir, { recursive: true });
+    const tmpFile = path.join(previewDir, originalBase);
+    fs.writeFileSync(tmpFile, lines.join('\n') + '\n', 'utf8');
+    // Open read-only (the preview is generated; edits are not wanted).
+    try {
+      fs.chmodSync(tmpFile, 0o444);
+    } catch {
+      /* best-effort */
+    }
+    diag('preview wrote ' + tmpFile + ' (' + lines.length + ' lines)');
+    tmp = tmpFile;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    diag('preview failed: ' + message);
+    vscode.window.showWarningMessage('MESA HDF5 preview failed: ' + message);
+    return false;
+  } finally {
+    reader?.close();
+  }
+
+  activePreviewOriginals.set(tmp, target.toString());
+  let doc: vscode.TextDocument;
+  try {
+    doc = await vscode.workspace.openTextDocument(tmp);
+    await vscode.window.showTextDocument(doc, { preview: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    diag('preview open failed: ' + message);
+    vscode.window.showWarningMessage('MESA HDF5 preview open failed: ' + message);
     return false;
   }
-  activePreviewOriginals.set(tmp, target.toString());
-  const doc = await vscode.workspace.openTextDocument(tmp);
-  await vscode.window.showTextDocument(doc, { preview: true });
   // Delete the preview file (and its empty folder) when its tab closes.
   const cleanup = (closed: vscode.TextDocument) => {
     if (closed.uri.fsPath !== tmp) return;

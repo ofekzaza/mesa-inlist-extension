@@ -2,6 +2,15 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.17]
+
+### Changed
+- Removed the "building table preview…" popup — the preview is generated
+  instantly when you open a `.h5`.
+- If anything fails while generating or opening the preview, a warning now
+  shows the exact error (also logged to the MESA HDF5 Viewer output channel),
+  instead of silently doing nothing.
+
 ## [1.4.16]
 
 ### Changed
