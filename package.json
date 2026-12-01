@@ -1,8 +1,8 @@
 {
   "name": "mesa-inlist",
   "displayName": "MESA Inlist",
-  "description": "Syntax highlighting, validation, hover docs and completion for MESA stellar evolution inlist files (inlist, project_inlist, pgstar), history/profile columns files, and an HDF5 table viewer for .h5 logs.",
-  "version": "1.3.3",
+  "description": "Syntax highlighting, validation, hover docs and completion for MESA stellar evolution inlist files (inlist, project_inlist, pgstar), history/profile columns files, and plain-text previews for .h5 logs.",
+  "version": "1.4.0",
   "icon": "icons/mesa-icon-128.png",
   "publisher": "OfekE",
   "license": "MIT",
@@ -22,24 +22,10 @@
   ],
   "activationEvents": [
     "onLanguage:mesa-inlist",
-    "onLanguage:mesa-columns",
-    "onLanguage:mesa-h5",
-    "onCustomEditor:mesaInlist.h5viewer"
+    "onLanguage:mesa-columns"
   ],
   "main": "./out/extension.js",
   "contributes": {
-    "customEditors": [
-      {
-        "viewType": "mesaInlist.h5viewer",
-        "displayName": "MESA HDF5 Viewer",
-        "selector": [
-          {
-            "filenamePattern": "*.h5"
-          }
-        ],
-        "priority": "default"
-      }
-    ],
     "languages": [
       {
         "id": "mesa-inlist",
@@ -76,20 +62,6 @@
           "light": "./icons/column-icon.png",
           "dark": "./icons/column-icon.png"
         }
-      },
-      {
-        "id": "mesa-h5",
-        "aliases": [
-          "MESA HDF5",
-          "mesa-h5"
-        ],
-        "extensions": [
-          ".h5"
-        ],
-        "icon": {
-          "light": "./icons/column-icon.png",
-          "dark": "./icons/column-icon.png"
-        }
       }
     ],
     "grammars": [
@@ -116,39 +88,39 @@
         "category": "MESA Inlist"
       },
       {
-        "command": "mesaInlist.openH5Viewer",
-        "title": "Open in MESA HDF5 Viewer",
-        "category": "MESA Inlist",
-        "icon": "$(table)"
-      },
-      {
         "command": "mesaInlist.previewH5Table",
         "title": "Preview .h5 as Table (TSV)",
         "category": "MESA Inlist",
         "icon": "$(list-tree)"
+      },
+      {
+        "command": "mesaInlist.previewH5Structure",
+        "title": "Preview .h5 Structure",
+        "category": "MESA Inlist",
+        "icon": "$(type-hierarchy)"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "mesaInlist.openH5Viewer",
+          "command": "mesaInlist.previewH5Table",
           "when": "resourceExtname == .h5",
           "group": "navigation"
         },
         {
-          "command": "mesaInlist.previewH5Table",
+          "command": "mesaInlist.previewH5Structure",
           "when": "resourceExtname == .h5",
           "group": "navigation"
         }
       ],
       "explorer/context": [
         {
-          "command": "mesaInlist.openH5Viewer",
+          "command": "mesaInlist.previewH5Table",
           "when": "resourceExtname == .h5",
           "group": "navigation"
         },
         {
-          "command": "mesaInlist.previewH5Table",
+          "command": "mesaInlist.previewH5Structure",
           "when": "resourceExtname == .h5",
           "group": "navigation"
         }

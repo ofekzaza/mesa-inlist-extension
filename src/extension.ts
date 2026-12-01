@@ -8,30 +8,12 @@ import {
   MesaColumnsHoverProvider,
 } from './columns';
 import { reloadFromConfiguredDir } from './reload';
-import { H5CustomEditorProvider, H5_VIEW_TYPE } from './h5/viewer';
 import { diag } from './h5/diag';
-import { previewH5AsTable } from './h5/preview';
+import { previewH5AsTable, previewH5Structure } from './h5/preview';
 
 const INLIST_LANG = 'mesa-inlist';
 const COLUMNS_LANG = 'mesa-columns';
-const H5_LANG = 'mesa-h5';
 const SUPPORTED_LANGS = new Set([INLIST_LANG, COLUMNS_LANG]);
-const h5ConvertPending = new Set<string>();
-
-/** Switch a .h5 text tab to the HDF5 table viewer (once per document). */
-async function maybeOpenH5Viewer(document: vscode.TextDocument): Promise<void> {
-  if (!document.fileName.toLowerCase().endsWith('.h5')) return;
-  const key = document.uri.toString();
-  if (h5ConvertPending.has(key)) return;
-  h5ConvertPending.add(key);
-  try {
-    diag('auto-openWith ' + key);
-    await vscode.commands.executeCommand('vscode.openWith', document.uri, H5_VIEW_TYPE);
-  } catch (err) {
-    diag('auto-openWith failed: ' + String(err));
-    h5ConvertPending.delete(key);
-  }
-}
 
 let diagnosticCollection: vscode.DiagnosticCollection;
 let invalidDecoration: vscode.TextEditorDecorationType;
@@ -71,9 +53,6 @@ export function activate(context: vscode.ExtensionContext): void {
     )
   );
 
-  // HDF5 table viewer custom editor.
-  context.subscriptions.push(H5CustomEditorProvider.register(context));
-
   // 4. Commands.
   context.subscriptions.push(
     vscode.commands.registerCommand('mesaInlist.reloadDefaults', async () => {
@@ -87,18 +66,16 @@ export function activate(context: vscode.ExtensionContext): void {
         refreshDocument(editor.document);
       }
     }),
-    vscode.commands.registerCommand('mesaInlist.openH5Viewer', async (uri?: vscode.Uri) => {
-      const target = uri ?? vscode.window.activeTextEditor?.document.uri;
-      if (!target) {
-        vscode.window.showInformationMessage('Open an .h5 file first.');
-        return;
-      }
-      await vscode.commands.executeCommand('vscode.openWith', target, H5_VIEW_TYPE);
-    }),
     vscode.commands.registerCommand(
       'mesaInlist.previewH5Table',
       async (uri?: vscode.Uri) => {
         await previewH5AsTable(uri);
+      }
+    ),
+    vscode.commands.registerCommand(
+      'mesaInlist.previewH5Structure',
+      async (uri?: vscode.Uri) => {
+        await previewH5Structure(uri);
       }
     )
   );
@@ -110,10 +87,6 @@ export function activate(context: vscode.ExtensionContext): void {
       scheduleRefresh(e.document);
     }),
     vscode.workspace.onDidOpenTextDocument((doc) => {
-      if (doc.languageId === H5_LANG) {
-        void maybeOpenH5Viewer(doc);
-        return;
-      }
       if (!SUPPORTED_LANGS.has(doc.languageId)) return;
       refreshDocument(doc);
     }),
@@ -129,11 +102,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Initial pass over already-open editors.
   refreshAll();
-
-  // Convert any already-open .h5 text tabs to the table viewer.
-  for (const doc of vscode.workspace.textDocuments) {
-    if (doc.languageId === H5_LANG) void maybeOpenH5Viewer(doc);
-  }
 }
 
 function scheduleRefresh(document: vscode.TextDocument): void {

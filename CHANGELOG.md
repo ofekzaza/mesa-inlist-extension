@@ -2,14 +2,26 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.0]
+
+### Changed
+- Removed the webview-based HDF5 viewer (custom editor) — it proved fragile
+  and could get stuck on "Loading…". The `.h5` experience is now **plain
+  text only** — simple and reliable:
+  - **Preview .h5 as Table (TSV)**: opens the MESA `data` dataset as a
+    tab-separated table (<50k rows preview) in a normal editor tab.
+  - **Preview .h5 Structure**: opens a text outline of groups, datasets
+    (shape/type) and attributes.
+  - Both are available from the `.h5` file's context menu, the editor title
+    bar, and the command palette.
+
 ## [1.3.3]
 
 ### Added
-- **Preview .h5 as Table (TSV)** command (also in the `.h5` file context
-  menu and editor title bar): reads the MESA `data` dataset and opens it as a
-  plain tab-separated table in a normal editor tab. This bypasses the webview
-  viewer entirely — it cannot get stuck on "Loading…". Preview caps at
-  50,000 rows (full file on disk is unaffected).
+- **Preview .h5 as Table (TSV)** command: reads the MESA `data` dataset and
+  opens it as a plain tab-separated table in a normal editor tab. This
+  bypasses the webview viewer entirely — it cannot get stuck on "Loading…".
+  Preview caps at 50,000 rows (full file on disk is unaffected).
 
 ## [1.3.2]
 
