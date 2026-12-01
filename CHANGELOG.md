@@ -2,6 +2,13 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.14]
+
+### Fixed
+- Re-opening a `.h5` file after closing its preview now regenerates the
+  preview again (the "already previewed" guard is cleared when the preview
+  tab closes).
+
 ## [1.4.13]
 
 ### Changed

@@ -11,7 +11,7 @@ import {
 } from './columns';
 import { reloadFromConfiguredDir } from './reload';
 import { diag } from './h5/diag';
-import { previewH5AsTable, PREVIEW_ROOT } from './h5/preview';
+import { previewH5AsTable, PREVIEW_ROOT, activePreviewOriginals } from './h5/preview';
 
 const INLIST_LANG = 'mesa-inlist';
 const COLUMNS_LANG = 'mesa-columns';
@@ -146,6 +146,13 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidChangeTextDocument((e) => {
       if (!SUPPORTED_LANGS.has(e.document.languageId)) return;
       scheduleRefresh(e.document);
+    }),
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      // When a preview tab closes, allow re-previewing its original .h5.
+      if (doc.uri.scheme === 'file') {
+        const origin = activePreviewOriginals.get(doc.uri.fsPath);
+        if (origin) h5AutoPreviewed.delete(origin);
+      }
     }),
     vscode.workspace.onDidOpenTextDocument((doc) => {
       if (doc.fileName.toLowerCase().endsWith('.h5')) {

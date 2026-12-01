@@ -26,6 +26,13 @@ const CHUNK = 2_000;
  */
 export const PREVIEW_ROOT = path.join(os.tmpdir(), 'mesa-preview-files');
 
+/**
+ * Maps an open preview file (tmp path) to the original .h5 uri string.
+ * Lets the extension know which original file a closed preview belonged to,
+ * so a later reopen can preview again.
+ */
+export const activePreviewOriginals = new Map<string, string>();
+
 function formatCell(v: number): string {
   if (Number.isNaN(v)) return 'NaN';
   if (v === Infinity) return '∞';
@@ -216,12 +223,14 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
     vscode.window.showWarningMessage('Could not create the table preview.');
     return false;
   }
+  activePreviewOriginals.set(tmp, target.toString());
   const doc = await vscode.workspace.openTextDocument(tmp);
   await vscode.window.showTextDocument(doc, { preview: true });
   // Delete the preview file (and its empty folder) when its tab closes.
   const cleanup = (closed: vscode.TextDocument) => {
     if (closed.uri.fsPath !== tmp) return;
     disposable.dispose();
+    activePreviewOriginals.delete(tmp);
     try {
       if (tmp.startsWith(PREVIEW_ROOT + path.sep)) fs.unlinkSync(tmp);
     } catch {
