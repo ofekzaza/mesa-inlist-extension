@@ -137,7 +137,7 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
         if (truncated) {
           lines.push('# preview of first ' + rows + ' of ' + totalRows + ' rows (full file on disk)');
         }
-        lines.push(headers.map((h, c) => h.padStart(layouts[c].w)).join('  '));
+        lines.push(headers.map((h, c) => h.padEnd(layouts[c].w)).join('  '));
         for (const row of cellGrid) {
           lines.push(row.map((s, c) => alignCell(s, layouts[c])).join('  '));
         }

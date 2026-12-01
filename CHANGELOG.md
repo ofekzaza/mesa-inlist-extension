@@ -2,6 +2,12 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.4]
+
+### Changed
+- Column titles in the table preview are now left-aligned (values stay
+  decimal-aligned on the right).
+
 ## [1.4.3]
 
 ### Changed
