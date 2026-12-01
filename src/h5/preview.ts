@@ -224,7 +224,8 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
   let doc: vscode.TextDocument;
   try {
     doc = await vscode.workspace.openTextDocument(tmp);
-    await vscode.window.showTextDocument(doc, { preview: true });
+    // Non-preview tab: stable, cannot be replaced by other previews.
+    await vscode.window.showTextDocument(doc, { preview: false });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     diag('preview open failed: ' + message);

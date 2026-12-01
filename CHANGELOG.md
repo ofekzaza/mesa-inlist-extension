@@ -2,6 +2,13 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.18]
+
+### Fixed
+- The preview now opens as its own permanent tab (not a preview-mode tab),
+  so it can't be replaced/swapped when opening with a single click. The raw
+  `.h5` tab is closed slightly after the preview is in place.
+
 ## [1.4.17]
 
 ### Changed

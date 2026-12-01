@@ -137,8 +137,9 @@ async function maybeAutoPreviewH5Uri(uri: vscode.Uri): Promise<void> {
   try {
     const ok = await previewH5AsTable(uri);
     if (ok) {
-      // Close the raw/binary tab for the .h5 file.
-      await closeTabIfH5(uri);
+      // Close the raw/binary tab for the .h5 file, once the preview tab is
+      // in place (small delay lets the tab system settle).
+      setTimeout(() => void closeTabIfH5(uri), 300);
     }
   } catch (err) {
     diag('auto preview failed: ' + String(err));
