@@ -2,6 +2,14 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.15]
+
+### Fixed
+- Preview temp files are now reliably deleted: besides normal tab closes, the
+  extension also prunes previews whose tab was replaced (VS Code's preview
+  tab reuse fires no close event), and startup cleanup now also removes legacy
+  `mesa-preview-*.txt` files left by older versions.
+
 ## [1.4.14]
 
 ### Fixed
