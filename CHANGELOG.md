@@ -2,6 +2,18 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.7]
+
+### Fixed
+- Table alignment no longer breaks on long numbers: removed the narrow width
+  caps that let oversized cells push columns out of line (e.g.
+  `log_dr_div_cs`, `log_cell_collapse_time` in profiles).
+- Scientific-notation values (e.g. `-4.457491144e+48`) now participate in the
+  decimal alignment — mantissa decimals line up, exponents align too.
+- Integers in decimal columns now leave a blank where the dot would be (an
+  extra space), so their digits line up exactly with the integer part of
+  decimal values.
+
 ## [1.4.6]
 
 ### Changed

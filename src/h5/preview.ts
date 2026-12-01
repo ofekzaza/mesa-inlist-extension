@@ -35,16 +35,27 @@ function formatCell(v: number): string {
   return s;
 }
 
-/** Plain-decimal string (e.g. "315.576" or an integer "5") vs. token. */
-function splitDecimal(s: string): { a: string; b: string } | null {
-  const m = /^(-?\d+)(?:\.(\d+))?$/.exec(s);
-  return m ? { a: m[1], b: m[2] ?? '' } : null;
+/** Numeric cell: sign+integer part `a`, fraction `b`, exponent `e` ('' if none). */
+interface ParsedNum {
+  a: string;
+  b: string;
+  e: string;
+}
+
+/** Parse plain decimals ("315.576", "5") and scientific ("-4.45e+48"). */
+function parseNum(s: string): ParsedNum | null {
+  let m = /^(-?\d+)(?:\.(\d+))?$/.exec(s);
+  if (m) return { a: m[1], b: m[2] ?? '', e: '' };
+  m = /^(-?\d+)\.(\d+)e([+-]\d+)$/.exec(s);
+  if (m) return { a: m[1], b: m[2], e: m[3] };
+  return null;
 }
 
 interface ColLayout {
   intW: number; // width of the integer part
   fracW: number; // width of the fraction part (0 = no decimals in column)
-  tokenW: number; // width of non-decimal tokens
+  expW: number; // width of the exponent part (0 = no exponents in column)
+  tokenW: number; // width of non-numeric tokens (NaN, ∞, …)
   w: number; // final column width (incl. header)
 }
 
@@ -52,22 +63,31 @@ interface ColLayout {
  * Right-align a cell within its column, lining up the decimal point and the
  * fraction digits across the whole column. Integers in a decimal column are
  * aligned as if the decimal point sits after the last digit, but without
- * printing the dot (spaces fill the fraction width instead).
+ * printing the dot (spaces fill the fraction width instead). Scientific
+ * notation keeps its mantissa aligned on the decimal point too.
  */
 function alignCell(s: string, meta: ColLayout): string {
-  const dec = splitDecimal(s);
-  if (dec) {
-    let body: string;
-    if (meta.fracW > 0) {
-      body =
-        dec.a.padStart(meta.intW) +
-        (dec.b ? '.' + dec.b.padEnd(meta.fracW) : ' '.repeat(meta.fracW));
+  const p = parseNum(s);
+  if (!p) return s.padStart(meta.w);
+  const hasFrac = meta.fracW > 0;
+  const hasExp = meta.expW > 0;
+  let body = p.a.padStart(meta.intW);
+  if (hasFrac || hasExp) {
+    if (p.b) {
+      body += '.' + p.b.padEnd(meta.fracW);
     } else {
-      body = dec.a.padStart(meta.intW);
+      // The dot and the fraction are blank for integers.
+      body += ' '.repeat(1 + meta.fracW);
     }
-    return body.padStart(meta.w);
   }
-  return s.padStart(meta.w);
+  if (hasExp) {
+    if (p.e) {
+      body += 'e' + p.e.padStart(meta.expW);
+    } else {
+      body += ' '.repeat(1 + meta.expW);
+    }
+  }
+  return body.padStart(meta.w);
 }
 
 /** Center a title over its column. */
@@ -126,27 +146,35 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
         }
 
         // Column layout: decimal-point alignment metadata per column.
-        const layouts: ColLayout[] = headers.map((h) => ({ intW: 0, fracW: 0, tokenW: 0, w: h.length }));
+        const layouts: ColLayout[] = headers.map((h) => ({
+          intW: 0,
+          fracW: 0,
+          expW: 0,
+          tokenW: 0,
+          w: h.length,
+        }));
         for (const row of cellGrid) {
           for (let c = 0; c < row.length; c++) {
-            const dec = splitDecimal(row[c]);
-            if (dec) {
-              layouts[c].intW = Math.max(layouts[c].intW, dec.a.length);
-              layouts[c].fracW = Math.max(layouts[c].fracW, dec.b.length);
+            const p = parseNum(row[c]);
+            if (p) {
+              layouts[c].intW = Math.max(layouts[c].intW, p.a.length);
+              layouts[c].fracW = Math.max(layouts[c].fracW, p.b.length);
+              layouts[c].expW = Math.max(layouts[c].expW, p.e.length);
             } else {
               layouts[c].tokenW = Math.max(layouts[c].tokenW, row[c].length);
             }
           }
         }
         for (const L of layouts) {
-          L.intW = Math.min(L.intW, 22);
-          L.fracW = Math.min(L.fracW, 12);
-          L.tokenW = Math.min(L.tokenW, 26);
-          L.w = Math.max(
-            L.intW + (L.fracW > 0 ? 1 + L.fracW : 0),
-            L.tokenW,
-            L.w
-          );
+          L.intW = Math.min(L.intW, 60);
+          L.fracW = Math.min(L.fracW, 40);
+          L.expW = Math.min(L.expW, 6);
+          L.tokenW = Math.min(L.tokenW, 60);
+          const numW =
+            L.intW +
+            (L.fracW > 0 ? 1 + L.fracW : 0) +
+            (L.expW > 0 ? 1 + L.expW : 0);
+          L.w = Math.max(numW, L.tokenW, L.w);
         }
 
         const lines: string[] = [];
