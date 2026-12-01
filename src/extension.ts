@@ -10,6 +10,7 @@ import {
 import { reloadFromConfiguredDir } from './reload';
 import { H5CustomEditorProvider, H5_VIEW_TYPE } from './h5/viewer';
 import { diag } from './h5/diag';
+import { previewH5AsTable } from './h5/preview';
 
 const INLIST_LANG = 'mesa-inlist';
 const COLUMNS_LANG = 'mesa-columns';
@@ -93,7 +94,13 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
       await vscode.commands.executeCommand('vscode.openWith', target, H5_VIEW_TYPE);
-    })
+    }),
+    vscode.commands.registerCommand(
+      'mesaInlist.previewH5Table',
+      async (uri?: vscode.Uri) => {
+        await previewH5AsTable(uri);
+      }
+    )
   );
 
   // 5. Refresh on document change / open / settings change.
