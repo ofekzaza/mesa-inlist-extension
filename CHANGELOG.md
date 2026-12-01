@@ -2,6 +2,13 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.19]
+
+### Fixed
+- The "unable to resolve nonexistent file" error on single-click: cleanup
+  now never deletes a just-written preview before its tab has been observed
+  open, and a failed open removes its own temp file cleanly.
+
 ## [1.4.18]
 
 ### Fixed

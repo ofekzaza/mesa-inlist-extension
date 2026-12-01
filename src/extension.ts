@@ -21,6 +21,9 @@ const SUPPORTED_LANGS = new Set([INLIST_LANG, COLUMNS_LANG]);
 /** .h5 files already auto-previewed this session (avoid loops/duplicates). */
 const h5AutoPreviewed = new Set<string>();
 
+/** Preview temp files whose tab has been observed open at least once. */
+const previewSeenOpen = new Set<string>();
+
 /** Remove preview files on startup that are not currently open. */
 function sweepStalePreviews(): void {
   // Which preview temp paths are still open in tabs?
@@ -96,7 +99,9 @@ function tabUri(tab: vscode.Tab): vscode.Uri | undefined {
 /**
  * Delete any preview temp file whose tab is no longer open (covers normal
  * closes AND preview-tab replacement, which fires no close event), and
- * unblock re-previewing its original .h5.
+ * unblock re-previewing its original .h5. Only files whose tab was once
+ * observed open are eligible — a just-written preview is never touched
+ * before it has had a chance to open.
  */
 function pruneClosedPreviews(): void {
   const openPaths = new Set<string>();
@@ -107,7 +112,12 @@ function pruneClosedPreviews(): void {
     }
   }
   for (const [tmp, origin] of [...activePreviewOriginals]) {
-    if (openPaths.has(vscode.Uri.file(tmp).toString())) continue;
+    const fsPath = vscode.Uri.file(tmp).toString();
+    if (openPaths.has(fsPath)) {
+      previewSeenOpen.add(tmp);
+      continue;
+    }
+    if (!previewSeenOpen.has(tmp)) continue;
     activePreviewOriginals.delete(tmp);
     h5AutoPreviewed.delete(origin);
     try {
@@ -240,6 +250,9 @@ export function activate(context: vscode.ExtensionContext): void {
         const res = tabUri(tab);
         if (res && res.fsPath.toLowerCase().endsWith('.h5')) {
           void maybeAutoPreviewH5Uri(res);
+        }
+        if (res && res.fsPath.startsWith(PREVIEW_ROOT + path.sep)) {
+          previewSeenOpen.add(res.fsPath);
         }
       }
       // Clean up preview files whose tabs just closed or were replaced.
