@@ -2,6 +2,12 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.3]
+
+### Changed
+- Table preview numbers are now aligned on the decimal point: within each
+  column, decimal points and fraction digits line up across rows.
+
 ## [1.4.2]
 
 ### Changed

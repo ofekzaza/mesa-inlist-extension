@@ -35,6 +35,32 @@ function formatCell(v: number): string {
   return s;
 }
 
+/** Plain-decimal string (e.g. "315.576") vs. token (int, scientific, NaN…). */
+function splitDecimal(s: string): { a: string; b: string } | null {
+  const m = /^(-?\d+)\.(\d+)$/.exec(s);
+  return m ? { a: m[1], b: m[2] } : null;
+}
+
+interface ColLayout {
+  intW: number; // width of the integer part
+  fracW: number; // width of the fraction part (0 = no decimals in column)
+  tokenW: number; // width of non-decimal tokens
+  w: number; // final column width (incl. header)
+}
+
+/**
+ * Right-align a cell within its column, lining up the decimal point and the
+ * fraction digits across the whole column.
+ */
+function alignCell(s: string, meta: ColLayout): string {
+  const dec = splitDecimal(s);
+  if (dec) {
+    const body = dec.a.padStart(meta.intW) + '.' + (meta.fracW > 0 ? dec.b.padEnd(meta.fracW) : dec.b);
+    return body.padStart(meta.w);
+  }
+  return s.padStart(meta.w);
+}
+
 /**
  * Write a MESA log (history/profile) as an aligned text table and open it.
  * Returns true when a preview was created (and opened).
@@ -83,24 +109,37 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
           }
         }
 
-        // Column widths = max(header, cell) per column.
-        const widths = headers.map((h, c) => {
-          let w = h.length;
-          for (const row of cellGrid) {
-            const len = row[c].length;
-            if (len > w) w = len;
+        // Column layout: decimal-point alignment metadata per column.
+        const layouts: ColLayout[] = headers.map((h) => ({ intW: 0, fracW: 0, tokenW: 0, w: h.length }));
+        for (const row of cellGrid) {
+          for (let c = 0; c < row.length; c++) {
+            const dec = splitDecimal(row[c]);
+            if (dec) {
+              layouts[c].intW = Math.max(layouts[c].intW, dec.a.length);
+              layouts[c].fracW = Math.max(layouts[c].fracW, dec.b.length);
+            } else {
+              layouts[c].tokenW = Math.max(layouts[c].tokenW, row[c].length);
+            }
           }
-          return Math.min(w, 24); // cap ultra-wide cells
-        });
+        }
+        for (const L of layouts) {
+          L.intW = Math.min(L.intW, 22);
+          L.fracW = Math.min(L.fracW, 12);
+          L.tokenW = Math.min(L.tokenW, 26);
+          L.w = Math.max(
+            L.intW + (L.fracW > 0 ? 1 + L.fracW : 0),
+            L.tokenW,
+            L.w
+          );
+        }
 
-        const pad = (s: string, w: number) => s.padStart(w);
         const lines: string[] = [];
         if (truncated) {
           lines.push('# preview of first ' + rows + ' of ' + totalRows + ' rows (full file on disk)');
         }
-        lines.push(headers.map((h, c) => pad(h, widths[c])).join('  '));
+        lines.push(headers.map((h, c) => h.padStart(layouts[c].w)).join('  '));
         for (const row of cellGrid) {
-          lines.push(row.map((s, c) => pad(s, widths[c])).join('  '));
+          lines.push(row.map((s, c) => alignCell(s, layouts[c])).join('  '));
         }
 
         const tmpFile = path.join(os.tmpdir(), `mesa-preview-${Date.now()}.txt`);
