@@ -9,11 +9,44 @@ import {
 } from './columns';
 import { reloadFromConfiguredDir } from './reload';
 import { diag } from './h5/diag';
-import { previewH5AsTable, previewH5Structure } from './h5/preview';
+import { previewH5AsTable } from './h5/preview';
 
 const INLIST_LANG = 'mesa-inlist';
 const COLUMNS_LANG = 'mesa-columns';
 const SUPPORTED_LANGS = new Set([INLIST_LANG, COLUMNS_LANG]);
+
+/** .h5 files already auto-previewed this session (avoid loops/duplicates). */
+const h5AutoPreviewed = new Set<string>();
+
+/** When an .h5 file is opened as text, auto-open its table preview and close
+ *  the raw tab — "enter the file → see the table". */
+function maybeAutoPreviewH5(document: vscode.TextDocument): void {
+  if (!document.fileName.toLowerCase().endsWith('.h5')) return;
+  const key = document.uri.toString();
+  if (h5AutoPreviewed.has(key)) return;
+  h5AutoPreviewed.add(key);
+  setTimeout(() => {
+    void (async () => {
+      try {
+        const ok = await previewH5AsTable(document.uri);
+        if (ok) {
+          // Close the raw text/binary tab for the .h5 file.
+          for (const group of vscode.window.tabGroups.all) {
+            const tab = group.tabs.find(
+              (t) =>
+                t.input instanceof vscode.TabInputText &&
+                t.input.uri.toString() === key
+            );
+            if (tab) await vscode.window.tabGroups.close(tab);
+          }
+        }
+      } catch (err) {
+        diag('auto preview failed: ' + String(err));
+        h5AutoPreviewed.delete(key);
+      }
+    })();
+  }, 250);
+}
 
 let diagnosticCollection: vscode.DiagnosticCollection;
 let invalidDecoration: vscode.TextEditorDecorationType;
@@ -71,12 +104,6 @@ export function activate(context: vscode.ExtensionContext): void {
       async (uri?: vscode.Uri) => {
         await previewH5AsTable(uri);
       }
-    ),
-    vscode.commands.registerCommand(
-      'mesaInlist.previewH5Structure',
-      async (uri?: vscode.Uri) => {
-        await previewH5Structure(uri);
-      }
     )
   );
 
@@ -87,6 +114,9 @@ export function activate(context: vscode.ExtensionContext): void {
       scheduleRefresh(e.document);
     }),
     vscode.workspace.onDidOpenTextDocument((doc) => {
+      if (doc.fileName.toLowerCase().endsWith('.h5')) {
+        maybeAutoPreviewH5(doc);
+      }
       if (!SUPPORTED_LANGS.has(doc.languageId)) return;
       refreshDocument(doc);
     }),

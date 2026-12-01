@@ -1,8 +1,8 @@
 {
   "name": "mesa-inlist",
   "displayName": "MESA Inlist",
-  "description": "Syntax highlighting, validation, hover docs and completion for MESA stellar evolution inlist files (inlist, project_inlist, pgstar), history/profile columns files, and plain-text previews for .h5 logs.",
-  "version": "1.4.0",
+  "description": "Syntax highlighting, validation, hover docs and completion for MESA stellar evolution inlist files (inlist, project_inlist, pgstar), history/profile columns files, and an aligned table preview for .h5 logs.",
+  "version": "1.4.1",
   "icon": "icons/mesa-icon-128.png",
   "publisher": "OfekE",
   "license": "MIT",
@@ -89,15 +89,9 @@
       },
       {
         "command": "mesaInlist.previewH5Table",
-        "title": "Preview .h5 as Table (TSV)",
+        "title": "Preview .h5 as Table",
         "category": "MESA Inlist",
         "icon": "$(list-tree)"
-      },
-      {
-        "command": "mesaInlist.previewH5Structure",
-        "title": "Preview .h5 Structure",
-        "category": "MESA Inlist",
-        "icon": "$(type-hierarchy)"
       }
     ],
     "menus": {
@@ -106,21 +100,11 @@
           "command": "mesaInlist.previewH5Table",
           "when": "resourceExtname == .h5",
           "group": "navigation"
-        },
-        {
-          "command": "mesaInlist.previewH5Structure",
-          "when": "resourceExtname == .h5",
-          "group": "navigation"
         }
       ],
       "explorer/context": [
         {
           "command": "mesaInlist.previewH5Table",
-          "when": "resourceExtname == .h5",
-          "group": "navigation"
-        },
-        {
-          "command": "mesaInlist.previewH5Structure",
           "when": "resourceExtname == .h5",
           "group": "navigation"
         }

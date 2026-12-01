@@ -2,6 +2,15 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.1]
+
+### Changed
+- Opening a `.h5` file now **automatically shows its table preview** and
+  closes the raw binary tab — enter the file, see the table.
+- Table preview is now **aligned fixed-width** (each column's title and
+  values line up, with a row-number column) — much easier to read.
+- Removed the "Preview .h5 Structure" command (users found it confusing).
+
 ## [1.4.0]
 
 ### Changed
