@@ -2,6 +2,14 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.13]
+
+### Changed
+- The preview tab now shows the **original file name** (e.g. `history.h5`) as
+  its title — the preview content is still read-only.
+- Preview temp files are **deleted automatically when their tab closes**,
+  and leftover preview files older than a day are cleaned up on startup.
+
 ## [1.4.12]
 
 ### Changed

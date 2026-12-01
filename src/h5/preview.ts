@@ -3,7 +3,9 @@
  *
  * Renders the MESA `data` dataset as an aligned, fixed-width table (each
  * column's title and values line up) and opens it in a normal editor tab.
- * No webview, no custom editor — just text, so it cannot get stuck.
+ * The preview file lives in /tmp/mesa-previews/, named exactly like the
+ * original file (so the tab title matches), and is deleted when its tab
+ * closes.
  */
 
 import * as fs from 'fs';
@@ -16,6 +18,13 @@ import { diag } from './diag';
 /** Hard cap on previewed rows (the full file stays untouched). */
 const MAX_PREVIEW_ROWS = 10_000;
 const CHUNK = 2_000;
+
+/**
+ * Where preview files live. Each preview gets its own subfolder named after
+ * the original basename, so the editor tab title matches the original file
+ * (e.g. `history.h5`) and cleanup can find them easily.
+ */
+export const PREVIEW_ROOT = path.join(os.tmpdir(), 'mesa-preview-files');
 
 function formatCell(v: number): string {
   if (Number.isNaN(v)) return 'NaN';
@@ -184,7 +193,10 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
           lines.push(row.map((s, c) => alignCell(s, layouts[c])).join('  '));
         }
 
-        const tmpFile = path.join(os.tmpdir(), `mesa-preview-${Date.now()}.txt`);
+        const originalBase = path.basename(target.fsPath);
+        const previewDir = path.join(PREVIEW_ROOT, `${Date.now()}-${originalBase}`);
+        fs.mkdirSync(previewDir, { recursive: true });
+        const tmpFile = path.join(previewDir, originalBase);
         fs.writeFileSync(tmpFile, lines.join('\n') + '\n', 'utf8');
         // Open read-only (the preview is generated; edits are not wanted).
         try {
@@ -206,5 +218,22 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
   }
   const doc = await vscode.workspace.openTextDocument(tmp);
   await vscode.window.showTextDocument(doc, { preview: true });
+  // Delete the preview file (and its empty folder) when its tab closes.
+  const cleanup = (closed: vscode.TextDocument) => {
+    if (closed.uri.fsPath !== tmp) return;
+    disposable.dispose();
+    try {
+      if (tmp.startsWith(PREVIEW_ROOT + path.sep)) fs.unlinkSync(tmp);
+    } catch {
+      /* already gone */
+    }
+    try {
+      if (tmp.startsWith(PREVIEW_ROOT + path.sep)) fs.rmdirSync(path.dirname(tmp));
+    } catch {
+      /* folder not empty — leave it */
+    }
+    diag('preview deleted ' + tmp);
+  };
+  const disposable = vscode.workspace.onDidCloseTextDocument(cleanup);
   return true;
 }

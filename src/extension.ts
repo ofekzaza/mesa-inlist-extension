@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { loadEmbedded, loadColumnsEmbedded } from './database';
 import { validateDocument, readSettings, ValidationResult } from './validate';
@@ -9,7 +11,7 @@ import {
 } from './columns';
 import { reloadFromConfiguredDir } from './reload';
 import { diag } from './h5/diag';
-import { previewH5AsTable } from './h5/preview';
+import { previewH5AsTable, PREVIEW_ROOT } from './h5/preview';
 
 const INLIST_LANG = 'mesa-inlist';
 const COLUMNS_LANG = 'mesa-columns';
@@ -17,6 +19,29 @@ const SUPPORTED_LANGS = new Set([INLIST_LANG, COLUMNS_LANG]);
 
 /** .h5 files already auto-previewed this session (avoid loops/duplicates). */
 const h5AutoPreviewed = new Set<string>();
+
+/** Remove stale preview files (older than 1 day) on startup. */
+function sweepStalePreviews(): void {
+  try {
+    if (!fs.existsSync(PREVIEW_ROOT)) return;
+    const cutoff = Date.now() - 24 * 3600 * 1000;
+    for (const entry of fs.readdirSync(PREVIEW_ROOT)) {
+      const full = path.join(PREVIEW_ROOT, entry);
+      try {
+        const st = fs.statSync(full);
+        if (st.isDirectory() && st.mtimeMs < cutoff) {
+          fs.rmSync(full, { recursive: true, force: true });
+        } else if (st.isFile() && st.mtimeMs < cutoff) {
+          fs.unlinkSync(full);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}
 
 /** Extract the underlying file URI from a tab of any kind (text, custom…). */
 function tabUri(tab: vscode.Tab): vscode.Uri | undefined {
@@ -151,6 +176,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Initial pass over already-open editors.
   refreshAll();
+
+  // Clean up old preview files from previous sessions.
+  sweepStalePreviews();
 
   // Convert any already-open .h5 tabs (even binary/error tabs) to the preview.
   for (const group of vscode.window.tabGroups.all) {
