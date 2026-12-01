@@ -8,6 +8,7 @@
 
 import * as vscode from 'vscode';
 import { H5Reader, H5NodeInfo, H5AttrInfo, H5DatasetPage } from './reader';
+import { diag } from './diag';
 
 export const H5_VIEW_TYPE = 'mesaInlist.h5viewer';
 
@@ -30,6 +31,15 @@ class H5ViewerController {
     this.log = log;
     this.log('creating viewer for ' + document.uri.fsPath);
     this.panel.webview.html = this.html();
+    // Diagnostic: confirm the webview accepted the HTML.
+    try {
+      const back = this.panel.webview.html || '';
+      if (back.length > 0 && !back.includes('h5viewer/app.js')) {
+        this.log('html readback missing app.js! head=' + back.slice(0, 120));
+      }
+    } catch (err) {
+      this.log('html readback failed: ' + String(err));
+    }
     this.panel.webview.onDidReceiveMessage(
       (msg) => void this.onMessage(msg),
       null,
@@ -40,22 +50,34 @@ class H5ViewerController {
   }
 
   private async init(): Promise<void> {
-    // No waiting on the webview: post the structure as soon as the file is
-    // open so the UI can never be stuck blank.
+    // Robust handshake: the webview re-requests the structure until it gets
+    // it, so a slow boot or a dropped first message can never leave the UI
+    // stuck on "Loading…".
     try {
       this.reader = await H5Reader.open(this.document.uri.fsPath);
       this.log('file opened');
+      this.postStructure();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.log('open failed: ' + message);
+      this.post({ type: 'error', message });
+    }
+  }
+
+  private postStructure(): void {
+    if (!this.reader) return;
+    try {
+      const structure = this.reader.getStructure();
       this.post({
         type: 'structure',
-        structure: this.reader.getStructure(),
+        structure,
         attrs: this.reader.getAttributes(),
         fileName: this.document.uri.fsPath.split(/[\\/]/).pop() || '',
         isMesaLog: this.reader.isMesaLog('/data'),
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      this.log('open failed: ' + message);
-      this.post({ type: 'error', message });
+      this.log('structure post failed: ' + String(err));
+      this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
     }
   }
 
@@ -75,7 +97,16 @@ class H5ViewerController {
     if (!this.reader) return;
     switch (msg?.type) {
       case 'ready':
-        this.log('webview ready');
+        // The webview (re)announces itself; (re)send the structure so a
+        // late boot or lost first message is always recovered.
+        this.log('webview ready -> repost structure');
+        this.postStructure();
+        break;
+      case 'clientLog':
+        this.log('webview: ' + String(msg.message));
+        break;
+      case 'clientError':
+        this.log('webview error: ' + String(msg.message));
         break;
       case 'requestPage': {
         const { path, offset, limit } = msg;
@@ -119,10 +150,6 @@ class H5ViewerController {
         } catch (err) {
           this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
         }
-        break;
-      }
-      case 'clientError': {
-        this.log('webview error: ' + String(msg.message));
         break;
       }
     }
@@ -176,6 +203,11 @@ class H5ViewerController {
       this.panel.webview.asWebviewUri(
         vscode.Uri.joinPath(this.context.extensionUri, 'media', 'h5viewer', f)
       );
+    const cssUri = media('style.css').toString();
+    const jsUri = media('app.js').toString();
+    diag('html() cssUri=' + cssUri);
+    diag('html() jsUri=' + jsUri);
+    diag('html() cspSource=' + this.panel.webview.cspSource);
     const csp = this.panel.webview.cspSource;
     return `<!DOCTYPE html>
 <html lang="en">
@@ -298,6 +330,7 @@ export class H5CustomEditorProvider implements vscode.CustomReadonlyEditorProvid
 
   private log(msg: string): void {
     this.output.appendLine(`[${new Date().toISOString()}] ${msg}`);
+    diag(msg);
   }
 
   async openCustomDocument(uri: vscode.Uri): Promise<vscode.CustomDocument> {

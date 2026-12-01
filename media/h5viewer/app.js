@@ -19,10 +19,6 @@
   window.addEventListener('error', (e) => reportError('window error', e.error || e.message));
   window.addEventListener('unhandledrejection', (e) => reportError('unhandled rejection', e.reason));
 
-  // Let the extension know we are alive immediately, before anything else can
-  // throw. The extension no longer waits for this, but it helps diagnostics.
-  vscode.postMessage({ type: 'ready' });
-
   const state = {
     structure: null,
     attrs: [],
@@ -255,7 +251,6 @@
     render(state.structure || [], root);
     els.tree.innerHTML = '';
     els.tree.appendChild(root);
-    vscode.postMessage({ type: 'ready' });
   }
 
   function selectDataset(node, rowEl) {
@@ -306,9 +301,30 @@
     }
   });
 
+  // Announce ourselves AFTER the listener above is attached, and keep
+  // re-announcing until the extension sends the structure (each `ready` makes
+  // the extension re-post it) — so a slow boot or a lost first message can
+  // never leave the UI stuck on "Loading…".
+  let gotStructure = false;
+  const readyTimer = setInterval(() => {
+    if (gotStructure) {
+      clearInterval(readyTimer);
+      return;
+    }
+    try {
+      vscode.postMessage({ type: 'ready' });
+    } catch {
+      clearInterval(readyTimer);
+    }
+  }, 300);
+  vscode.postMessage({ type: 'ready' });
+  vscode.postMessage({ type: 'clientLog', message: 'app.js started' });
+
   function handleMessage(msg) {
     switch (msg.type) {
       case 'structure':
+        gotStructure = true;
+        clearInterval(readyTimer);
         state.structure = msg.structure;
         state.attrs = msg.attrs || [];
         state.isMesaLog = !!msg.isMesaLog;
@@ -361,6 +377,8 @@
         break;
 
       case 'error': {
+        gotStructure = true;
+        clearInterval(readyTimer);
         els.empty.textContent = 'Error: ' + (msg.message || 'unknown');
         els.empty.classList.remove('hidden');
         els.tableWrap.classList.add('hidden');
@@ -459,6 +477,4 @@
       "'": '&#39;',
     }[c]));
   }
-
-  vscode.postMessage({ type: 'ready' });
 })();

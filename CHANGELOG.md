@@ -2,6 +2,16 @@
 
 All notable changes to this extension are documented here.
 
+## [1.3.2]
+
+### Fixed
+- HDF5 viewer could stay stuck on "Loading HDF5 file…" forever: the file
+  structure was sent once, immediately after opening, so a webview that was
+  still booting (or a dropped first message) missed it permanently.
+  The viewer now uses a robust handshake — the webview keeps re-announcing
+  itself until it receives the structure, and the extension re-sends it on
+  every announcement. The loading state can no longer get stuck.
+
 ## [1.3.1]
 
 ### Fixed
