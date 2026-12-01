@@ -287,8 +287,9 @@ export class H5Reader {
 
     let values: Float64Array;
     let strings: string[] | undefined;
+    const dt = ds.dtype || '';
     const isStringData =
-      ds.dtype.startsWith('S') || ds.dtype.startsWith('U') ||
+      dt.startsWith('S') || dt.startsWith('U') ||
       (Array.isArray(ds.value) && typeof ds.value[0] === 'string');
 
     if (isStringData) {

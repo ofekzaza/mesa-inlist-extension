@@ -2,6 +2,14 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.20]
+
+### Fixed
+- Hardened the HDF5 reader against datasets whose dtype is undefined (this
+  caused the double-click "Cannot read properties of undefined (reading
+  'startsWith')" failure). Preview failures now also log the full stack to
+  the MESA HDF5 Viewer output channel.
+
 ## [1.4.19]
 
 ### Fixed

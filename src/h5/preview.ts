@@ -213,7 +213,8 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
     tmp = tmpFile;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    diag('preview failed: ' + message);
+    const stack = err instanceof Error ? (err.stack || '') : '';
+    diag('preview failed: ' + message + '\n' + stack);
     vscode.window.showWarningMessage('MESA HDF5 preview failed: ' + message);
     return false;
   } finally {
