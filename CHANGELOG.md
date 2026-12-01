@@ -2,6 +2,13 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.10]
+
+### Changed
+- `.h5` files are now registered as a language, so opening one with the
+  extension active **automatically opens its table preview** (the raw binary
+  tab closes). The preview is opened **read-only** — edits are not enabled.
+
 ## [1.4.9]
 
 ### Fixed

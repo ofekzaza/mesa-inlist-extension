@@ -2,7 +2,7 @@
   "name": "mesa-inlist",
   "displayName": "MESA Inlist",
   "description": "Syntax highlighting, validation, hover docs and completion for MESA stellar evolution inlist files (inlist, project_inlist, pgstar), history/profile columns files, and an aligned table preview for .h5 logs.",
-  "version": "1.4.9",
+  "version": "1.4.10",
   "icon": "icons/mesa-icon-128.png",
   "publisher": "OfekE",
   "license": "MIT",
@@ -22,7 +22,8 @@
   ],
   "activationEvents": [
     "onLanguage:mesa-inlist",
-    "onLanguage:mesa-columns"
+    "onLanguage:mesa-columns",
+    "onLanguage:mesa-h5"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -58,6 +59,20 @@
         ],
         "firstLine": "^\\s*!(history_columns|profile_columns)\\.list",
         "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/column-icon.png",
+          "dark": "./icons/column-icon.png"
+        }
+      },
+      {
+        "id": "mesa-h5",
+        "aliases": [
+          "MESA HDF5",
+          "mesa-h5"
+        ],
+        "extensions": [
+          ".h5"
+        ],
         "icon": {
           "light": "./icons/column-icon.png",
           "dark": "./icons/column-icon.png"

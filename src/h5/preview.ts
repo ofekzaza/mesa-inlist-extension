@@ -186,6 +186,12 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
 
         const tmpFile = path.join(os.tmpdir(), `mesa-preview-${Date.now()}.txt`);
         fs.writeFileSync(tmpFile, lines.join('\n') + '\n', 'utf8');
+        // Open read-only (the preview is generated; edits are not wanted).
+        try {
+          fs.chmodSync(tmpFile, 0o444);
+        } catch {
+          /* best-effort */
+        }
         diag('preview wrote ' + tmpFile + ' (' + lines.length + ' lines)');
         return tmpFile;
       } finally {
