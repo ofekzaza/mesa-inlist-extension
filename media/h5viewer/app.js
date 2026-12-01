@@ -5,6 +5,24 @@
 
   const vscode = acquireVsCodeApi();
 
+  const reportError = (label, err) => {
+    try {
+      vscode.postMessage({
+        type: 'clientError',
+        message: label + ': ' + (err && err.message ? err.message : String(err)),
+      });
+    } catch {
+      /* webview gone */
+    }
+  };
+
+  window.addEventListener('error', (e) => reportError('window error', e.error || e.message));
+  window.addEventListener('unhandledrejection', (e) => reportError('unhandled rejection', e.reason));
+
+  // Let the extension know we are alive immediately, before anything else can
+  // throw. The extension no longer waits for this, but it helps diagnostics.
+  vscode.postMessage({ type: 'ready' });
+
   const state = {
     structure: null,
     attrs: [],
@@ -281,6 +299,14 @@
 
   window.addEventListener('message', (event) => {
     const msg = event.data;
+    try {
+      handleMessage(msg);
+    } catch (err) {
+      reportError('message handler', err);
+    }
+  });
+
+  function handleMessage(msg) {
     switch (msg.type) {
       case 'structure':
         state.structure = msg.structure;
@@ -291,6 +317,7 @@
           els.badge.textContent = 'MESA log';
           els.badge.classList.remove('hidden');
         }
+        els.empty.textContent = 'Select a dataset in the tree to view its values.';
         buildTree();
         renderAttrs(state.attrs);
         break;
@@ -341,7 +368,7 @@
         break;
       }
     }
-  });
+  }
 
   function renderAttrs(attrs) {
     if (!attrs.length) {

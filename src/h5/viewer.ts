@@ -19,17 +19,16 @@ const DEFAULT_PAGE = 500;
 class H5ViewerController {
   private disposables: vscode.Disposable[] = [];
   private reader: H5Reader | null = null;
-  private readyResolve: (() => void) | null = null;
-  private readyPromise: Promise<void>;
+  private log: (msg: string) => void;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly panel: vscode.WebviewPanel,
-    private readonly document: vscode.CustomDocument
+    private readonly document: vscode.CustomDocument,
+    log: (msg: string) => void
   ) {
-    this.readyPromise = new Promise((resolve) => {
-      this.readyResolve = resolve;
-    });
+    this.log = log;
+    this.log('creating viewer for ' + document.uri.fsPath);
     this.panel.webview.html = this.html();
     this.panel.webview.onDidReceiveMessage(
       (msg) => void this.onMessage(msg),
@@ -41,9 +40,11 @@ class H5ViewerController {
   }
 
   private async init(): Promise<void> {
+    // No waiting on the webview: post the structure as soon as the file is
+    // open so the UI can never be stuck blank.
     try {
       this.reader = await H5Reader.open(this.document.uri.fsPath);
-      await this.readyPromise;
+      this.log('file opened');
       this.post({
         type: 'structure',
         structure: this.reader.getStructure(),
@@ -52,11 +53,9 @@ class H5ViewerController {
         isMesaLog: this.reader.isMesaLog('/data'),
       });
     } catch (err) {
-      await this.readyPromise;
-      this.post({
-        type: 'error',
-        message: err instanceof Error ? err.message : String(err),
-      });
+      const message = err instanceof Error ? err.message : String(err);
+      this.log('open failed: ' + message);
+      this.post({ type: 'error', message });
     }
   }
 
@@ -76,16 +75,18 @@ class H5ViewerController {
     if (!this.reader) return;
     switch (msg?.type) {
       case 'ready':
-        this.readyResolve?.();
+        this.log('webview ready');
         break;
       case 'requestPage': {
         const { path, offset, limit } = msg;
         try {
           const page = this.reader.readPage(path, offset, limit || DEFAULT_PAGE);
+          this.log(`page ${path} @${offset} -> ${page.rows} rows`);
           this.post({ type: 'page', path, offset, page: pageToJson(page) }, [
             page.values.buffer as ArrayBuffer,
           ]);
         } catch (err) {
+          this.log('page failed: ' + String(err));
           this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
         }
         break;
@@ -97,13 +98,16 @@ class H5ViewerController {
           if (cells !== null && cells <= FULL_LOAD_CELLS) {
             const rows = Math.max(1, Math.ceil(cells / Math.max(1, this.colCount(path))));
             const page = this.reader.readPage(path, 0, rows);
+            this.log(`full ${path} -> ${page.rows} rows x ${page.cols} cols`);
             this.post({ type: 'full', path, page: pageToJson(page) }, [
               page.values.buffer as ArrayBuffer,
             ]);
           } else {
+            this.log(`fullTooBig ${path} cells=${cells}`);
             this.post({ type: 'fullTooBig', path, cells });
           }
         } catch (err) {
+          this.log('full failed: ' + String(err));
           this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
         }
         break;
@@ -115,6 +119,10 @@ class H5ViewerController {
         } catch (err) {
           this.post({ type: 'error', message: String(err instanceof Error ? err.message : err) });
         }
+        break;
+      }
+      case 'clientError': {
+        this.log('webview error: ' + String(msg.message));
         break;
       }
     }
@@ -217,7 +225,7 @@ class H5ViewerController {
         </section>
       </nav>
       <main id="main">
-        <div id="empty-state">Select a dataset in the tree to view its values.</div>
+        <div id="empty-state">Loading HDF5 file…</div>
         <div id="table-wrap" class="hidden">
           <table id="data-table">
             <thead id="table-head"></thead>
@@ -282,9 +290,18 @@ export class H5CustomEditorProvider implements vscode.CustomReadonlyEditorProvid
     );
   }
 
-  constructor(private readonly context: vscode.ExtensionContext) {}
+  private readonly output: vscode.OutputChannel;
+
+  constructor(private readonly context: vscode.ExtensionContext) {
+    this.output = vscode.window.createOutputChannel('MESA HDF5 Viewer');
+  }
+
+  private log(msg: string): void {
+    this.output.appendLine(`[${new Date().toISOString()}] ${msg}`);
+  }
 
   async openCustomDocument(uri: vscode.Uri): Promise<vscode.CustomDocument> {
+    this.log('openCustomDocument ' + uri.fsPath);
     return new H5CustomDocument(uri);
   }
 
@@ -292,6 +309,11 @@ export class H5CustomEditorProvider implements vscode.CustomReadonlyEditorProvid
     document: vscode.CustomDocument,
     webviewPanel: vscode.WebviewPanel
   ): Promise<void> {
-    new H5ViewerController(this.context, webviewPanel, document);
+    try {
+      new H5ViewerController(this.context, webviewPanel, document, (m) => this.log(m));
+    } catch (err) {
+      this.log('resolveCustomEditor failed: ' + String(err));
+      throw err;
+    }
   }
 }

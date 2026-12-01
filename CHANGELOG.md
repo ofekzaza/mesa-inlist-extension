@@ -2,6 +2,18 @@
 
 All notable changes to this extension are documented here.
 
+## [1.3.1]
+
+### Fixed
+- HDF5 viewer no longer waits for the webview's `ready` signal before showing
+  the file structure — the view could stay blank if the webview script hit an
+  error early. The structure is now pushed as soon as the file is opened.
+- Added a **MESA HDF5 Viewer** output channel (View → Output → MESA HDF5
+  Viewer) that logs open/read errors and webview errors, to make issues easy
+  to diagnose.
+- Added **Open in MESA HDF5 Viewer** actions to the editor title bar and the
+  explorer context menu for `.h5` files.
+
 ## [1.3.0]
 
 ### Added
