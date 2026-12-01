@@ -2,6 +2,13 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.8]
+
+### Fixed
+- Scientific-notation exponents are now printed directly after their mantissa
+  (no gap), so `e-9` can't be mistaken for belonging to the next column
+  (e.g. `rho … entropy`).
+
 ## [1.4.7]
 
 ### Fixed

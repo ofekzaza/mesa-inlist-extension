@@ -64,28 +64,26 @@ interface ColLayout {
  * fraction digits across the whole column. Integers in a decimal column are
  * aligned as if the decimal point sits after the last digit, but without
  * printing the dot (spaces fill the fraction width instead). Scientific
- * notation keeps its mantissa aligned on the decimal point too.
+ * notation keeps the exponent glued to its mantissa so it can never be
+ * mistaken for a neighbouring column.
  */
 function alignCell(s: string, meta: ColLayout): string {
   const p = parseNum(s);
   if (!p) return s.padStart(meta.w);
   const hasFrac = meta.fracW > 0;
-  const hasExp = meta.expW > 0;
   let body = p.a.padStart(meta.intW);
-  if (hasFrac || hasExp) {
+  if (hasFrac) {
     if (p.b) {
-      body += '.' + p.b.padEnd(meta.fracW);
+      body += '.' + p.b;
     } else {
       // The dot and the fraction are blank for integers.
       body += ' '.repeat(1 + meta.fracW);
     }
   }
-  if (hasExp) {
-    if (p.e) {
-      body += 'e' + p.e.padStart(meta.expW);
-    } else {
-      body += ' '.repeat(1 + meta.expW);
-    }
+  if (p.e) {
+    body += 'e' + p.e.padStart(meta.expW);
+  } else if (meta.expW > 0) {
+    body += ' '.repeat(1 + meta.expW);
   }
   return body.padStart(meta.w);
 }
