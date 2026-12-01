@@ -2,6 +2,12 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.12]
+
+### Changed
+- `.h5` files now use the new **logs icon** (`icons/logs-icon.png`) in the
+  explorer instead of the columns icon.
+
 ## [1.4.11]
 
 ### Fixed
