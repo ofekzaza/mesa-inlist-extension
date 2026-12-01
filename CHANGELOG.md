@@ -2,6 +2,14 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.9]
+
+### Fixed
+- Decimal alignment is restored for columns that mix plain and scientific
+  values. Scientific mantissas are now zero-filled to the column's fraction
+  width so the exponent stays glued to its digits **and** every decimal point
+  lines up.
+
 ## [1.4.8]
 
 ### Fixed
