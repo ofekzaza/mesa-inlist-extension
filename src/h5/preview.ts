@@ -68,15 +68,14 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
 
         const rows = Math.min(totalRows, MAX_PREVIEW_ROWS);
         const truncated = totalRows > rows;
-        const names = mesa ? mesa.names : Array.from({ length: cols }, (_, i) => `col ${i}`);
+        const headers = mesa ? mesa.names.slice() : Array.from({ length: cols }, (_, i) => `col ${i}`);
 
-        // Collect formatted cells (rows × cols); index column included.
-        const headers = ['#', ...names];
+        // Collect formatted cells (rows × cols).
         const cellGrid: string[][] = [];
         for (let off = 0; off < rows; off += CHUNK) {
           const page = reader.readPage('/data', off, Math.min(CHUNK, rows - off));
           for (let r = 0; r < page.rows; r++) {
-            const row: string[] = [String(off + r + 1)];
+            const row: string[] = [];
             for (let c = 0; c < cols; c++) {
               row.push(formatCell(page.values[r * cols + c]));
             }

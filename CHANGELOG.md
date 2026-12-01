@@ -2,6 +2,12 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.2]
+
+### Changed
+- Removed the `#` row-number column from the table preview — the table now
+  shows only the MESA columns.
+
 ## [1.4.1]
 
 ### Changed
