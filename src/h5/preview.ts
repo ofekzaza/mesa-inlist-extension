@@ -35,10 +35,10 @@ function formatCell(v: number): string {
   return s;
 }
 
-/** Plain-decimal string (e.g. "315.576") vs. token (int, scientific, NaN…). */
+/** Plain-decimal string (e.g. "315.576" or an integer "5") vs. token. */
 function splitDecimal(s: string): { a: string; b: string } | null {
-  const m = /^(-?\d+)\.(\d+)$/.exec(s);
-  return m ? { a: m[1], b: m[2] } : null;
+  const m = /^(-?\d+)(?:\.(\d+))?$/.exec(s);
+  return m ? { a: m[1], b: m[2] ?? '' } : null;
 }
 
 interface ColLayout {
@@ -50,12 +50,18 @@ interface ColLayout {
 
 /**
  * Right-align a cell within its column, lining up the decimal point and the
- * fraction digits across the whole column.
+ * fraction digits across the whole column. Integers in a decimal column are
+ * treated as having an implied decimal point after the last digit.
  */
 function alignCell(s: string, meta: ColLayout): string {
   const dec = splitDecimal(s);
   if (dec) {
-    const body = dec.a.padStart(meta.intW) + '.' + (meta.fracW > 0 ? dec.b.padEnd(meta.fracW) : dec.b);
+    let body: string;
+    if (meta.fracW > 0) {
+      body = dec.a.padStart(meta.intW) + '.' + dec.b.padEnd(meta.fracW);
+    } else {
+      body = dec.a.padStart(meta.intW);
+    }
     return body.padStart(meta.w);
   }
   return s.padStart(meta.w);

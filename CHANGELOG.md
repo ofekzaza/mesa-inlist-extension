@@ -2,6 +2,14 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.5]
+
+### Changed
+- In columns that have decimals, integer values are now aligned as if their
+  decimal point sits after the last digit (e.g. `5` lines up under `5.2596`
+  as `5.`), so every decimal point in a column lines up. Purely-integer
+  columns are left clean.
+
 ## [1.4.4]
 
 ### Changed
