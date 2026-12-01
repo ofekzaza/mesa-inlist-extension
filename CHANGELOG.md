@@ -2,6 +2,13 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.6]
+
+### Changed
+- Column titles in the table preview are now centered over their columns.
+- Integers in decimal columns no longer show a trailing dot — they align by
+  the implied decimal point (spaces fill the fraction width).
+
 ## [1.4.5]
 
 ### Changed

@@ -51,20 +51,30 @@ interface ColLayout {
 /**
  * Right-align a cell within its column, lining up the decimal point and the
  * fraction digits across the whole column. Integers in a decimal column are
- * treated as having an implied decimal point after the last digit.
+ * aligned as if the decimal point sits after the last digit, but without
+ * printing the dot (spaces fill the fraction width instead).
  */
 function alignCell(s: string, meta: ColLayout): string {
   const dec = splitDecimal(s);
   if (dec) {
     let body: string;
     if (meta.fracW > 0) {
-      body = dec.a.padStart(meta.intW) + '.' + dec.b.padEnd(meta.fracW);
+      body =
+        dec.a.padStart(meta.intW) +
+        (dec.b ? '.' + dec.b.padEnd(meta.fracW) : ' '.repeat(meta.fracW));
     } else {
       body = dec.a.padStart(meta.intW);
     }
     return body.padStart(meta.w);
   }
   return s.padStart(meta.w);
+}
+
+/** Center a title over its column. */
+function centerTitle(h: string, w: number): string {
+  if (h.length >= w) return h;
+  const left = Math.floor((w - h.length) / 2);
+  return ' '.repeat(left) + h + ' '.repeat(w - h.length - left);
 }
 
 /**
@@ -143,7 +153,7 @@ export async function previewH5AsTable(uri?: vscode.Uri): Promise<boolean> {
         if (truncated) {
           lines.push('# preview of first ' + rows + ' of ' + totalRows + ' rows (full file on disk)');
         }
-        lines.push(headers.map((h, c) => h.padEnd(layouts[c].w)).join('  '));
+        lines.push(headers.map((h, c) => centerTitle(h, layouts[c].w)).join('  '));
         for (const row of cellGrid) {
           lines.push(row.map((s, c) => alignCell(s, layouts[c])).join('  '));
         }
