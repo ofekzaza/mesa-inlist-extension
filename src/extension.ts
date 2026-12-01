@@ -18,34 +18,43 @@ const SUPPORTED_LANGS = new Set([INLIST_LANG, COLUMNS_LANG]);
 /** .h5 files already auto-previewed this session (avoid loops/duplicates). */
 const h5AutoPreviewed = new Set<string>();
 
-/** When an .h5 file is opened as text, auto-open its table preview and close
- *  the raw tab — "enter the file → see the table". */
-function maybeAutoPreviewH5(document: vscode.TextDocument): void {
-  if (!document.fileName.toLowerCase().endsWith('.h5')) return;
-  const key = document.uri.toString();
+/** Extract the underlying file URI from a tab of any kind (text, custom…). */
+function tabUri(tab: vscode.Tab): vscode.Uri | undefined {
+  const inp = tab.input as { uri?: vscode.Uri } | undefined;
+  return inp?.uri;
+}
+
+async function closeTabIfH5(uri: vscode.Uri): Promise<void> {
+  const key = uri.toString();
+  for (const group of vscode.window.tabGroups.all) {
+    const tab = group.tabs.find((t) => tabUri(t)?.toString() === key);
+    if (tab) await vscode.window.tabGroups.close(tab);
+  }
+}
+
+/** Auto-open the read-only table preview for a .h5 file (once per file). */
+async function maybeAutoPreviewH5Uri(uri: vscode.Uri): Promise<void> {
+  if (!uri.fsPath.toLowerCase().endsWith('.h5')) return;
+  const key = uri.toString();
   if (h5AutoPreviewed.has(key)) return;
   h5AutoPreviewed.add(key);
-  setTimeout(() => {
-    void (async () => {
-      try {
-        const ok = await previewH5AsTable(document.uri);
-        if (ok) {
-          // Close the raw text/binary tab for the .h5 file.
-          for (const group of vscode.window.tabGroups.all) {
-            const tab = group.tabs.find(
-              (t) =>
-                t.input instanceof vscode.TabInputText &&
-                t.input.uri.toString() === key
-            );
-            if (tab) await vscode.window.tabGroups.close(tab);
-          }
-        }
-      } catch (err) {
-        diag('auto preview failed: ' + String(err));
-        h5AutoPreviewed.delete(key);
-      }
-    })();
-  }, 250);
+  try {
+    const ok = await previewH5AsTable(uri);
+    if (ok) {
+      // Close the raw/binary tab for the .h5 file.
+      await closeTabIfH5(uri);
+    }
+  } catch (err) {
+    diag('auto preview failed: ' + String(err));
+    h5AutoPreviewed.delete(key);
+  }
+}
+
+/** When an .h5 file is opened as text, auto-open its table preview. */
+function maybeAutoPreviewH5(document: vscode.TextDocument): void {
+  const uri = document.uri;
+  if (h5AutoPreviewed.has(uri.toString())) return;
+  setTimeout(() => void maybeAutoPreviewH5Uri(uri), 250);
 }
 
 let diagnosticCollection: vscode.DiagnosticCollection;
@@ -120,6 +129,16 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!SUPPORTED_LANGS.has(doc.languageId)) return;
       refreshDocument(doc);
     }),
+    // Catch .h5 tabs even when VS Code refuses to open them as text
+    // ("binary or unsupported encoding"): watch the tab system directly.
+    vscode.window.tabGroups.onDidChangeTabs((e) => {
+      for (const tab of [...e.opened, ...e.changed]) {
+        const res = tabUri(tab);
+        if (res && res.fsPath.toLowerCase().endsWith('.h5')) {
+          void maybeAutoPreviewH5Uri(res);
+        }
+      }
+    }),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       if (editor && SUPPORTED_LANGS.has(editor.document.languageId)) {
         refreshDocument(editor.document);
@@ -132,6 +151,16 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // Initial pass over already-open editors.
   refreshAll();
+
+  // Convert any already-open .h5 tabs (even binary/error tabs) to the preview.
+  for (const group of vscode.window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      const res = tabUri(tab);
+      if (res && res.fsPath.toLowerCase().endsWith('.h5')) {
+        void maybeAutoPreviewH5Uri(res);
+      }
+    }
+  }
 }
 
 function scheduleRefresh(document: vscode.TextDocument): void {

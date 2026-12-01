@@ -2,6 +2,14 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.11]
+
+### Fixed
+- Auto-preview now also fires when VS Code refuses to open a `.h5` as text
+  (the "binary or unsupported text encoding" error): the extension watches
+  the tab system directly and replaces any `.h5` tab with the read-only table
+  preview. The extension also activates on startup so this always works.
+
 ## [1.4.10]
 
 ### Changed
