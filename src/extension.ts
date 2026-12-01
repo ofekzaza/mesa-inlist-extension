@@ -21,24 +21,48 @@ const SUPPORTED_LANGS = new Set([INLIST_LANG, COLUMNS_LANG]);
 /** .h5 files already auto-previewed this session (avoid loops/duplicates). */
 const h5AutoPreviewed = new Set<string>();
 
-/** Remove stale preview files (older than 1 day) on startup. */
+/** Remove preview files on startup that are not currently open. */
 function sweepStalePreviews(): void {
-  const cutoff = Date.now() - 24 * 3600 * 1000;
+  // Which preview temp paths are still open in tabs?
+  const openPaths = new Set<string>();
+  for (const group of vscode.window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      const u = tabUri(tab);
+      if (u) openPaths.add(u.toString());
+    }
+  }
+  const openFs = new Set<string>();
+  for (const p of openPaths) {
+    try {
+      openFs.add(vscode.Uri.parse(p).fsPath);
+    } catch {
+      /* ignore */
+    }
+  }
 
-  // New-style previews live under PREVIEW_ROOT.
+  // New-style previews live under PREVIEW_ROOT (folder per original file).
   try {
     if (fs.existsSync(PREVIEW_ROOT)) {
       for (const entry of fs.readdirSync(PREVIEW_ROOT)) {
         const full = path.join(PREVIEW_ROOT, entry);
+        // Skip if any file inside this folder is currently open.
+        let inUse = false;
         try {
-          const st = fs.statSync(full);
-          if (st.isDirectory() && st.mtimeMs < cutoff) {
-            fs.rmSync(full, { recursive: true, force: true });
-          } else if (st.isFile() && st.mtimeMs < cutoff) {
-            fs.unlinkSync(full);
+          for (const f of fs.readdirSync(full)) {
+            if (openFs.has(path.join(full, f))) {
+              inUse = true;
+              break;
+            }
           }
         } catch {
-          /* ignore */
+          /* not a dir */
+        }
+        if (!inUse) {
+          try {
+            fs.rmSync(full, { recursive: true, force: true });
+          } catch {
+            /* ignore */
+          }
         }
       }
     }
@@ -51,8 +75,9 @@ function sweepStalePreviews(): void {
     for (const entry of fs.readdirSync(os.tmpdir())) {
       if (!/^mesa-preview-.*\.txt$/.test(entry)) continue;
       const full = path.join(os.tmpdir(), entry);
+      if (openFs.has(full)) continue;
       try {
-        if (fs.statSync(full).mtimeMs < cutoff) fs.unlinkSync(full);
+        fs.unlinkSync(full);
       } catch {
         /* ignore */
       }

@@ -2,6 +2,13 @@
 
 All notable changes to this extension are documented here.
 
+## [1.4.16]
+
+### Changed
+- Startup cleanup now removes **all** leftover preview files (old and new
+  style) that are not currently open — no more 24-hour wait for old files to
+  disappear.
+
 ## [1.4.15]
 
 ### Fixed
